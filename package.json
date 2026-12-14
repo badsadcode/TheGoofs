@@ -1,0 +1,15 @@
+{
+  "name": "the-goofs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Procedural, animated, funny game characters with GLB export. Static site, no build step.",
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8080",
+    "smoke": "node tools/smoke.mjs 4"
+  },
+  "devDependencies": {
+    "gltf-validator": "^2.0.0-dev.3.10",
+    "three": "0.187.0"
+  }
+}

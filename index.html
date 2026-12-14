@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Goofs — Procedural Character Generator</title>
+  <meta name="description" content="Procedural, animated, funny game characters. Tweak everything, export rigged GLB.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤪</text></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <aside id="panel">
+      <header class="brand">
+        <h1>The Goofs <span class="by">by Bad Ideas Works</span></h1>
+        <p class="tag">Procedural characters. Suspiciously serious engineering.</p>
+      </header>
+
+      <section class="quick">
+        <div class="row">
+          <label for="arch">Archetype</label>
+          <select id="arch"></select>
+        </div>
+        <div class="buttons">
+          <button id="btnRoll" class="primary" title="Roll a new goof (R)">🎲 Roll</button>
+          <button id="btnMutate" title="Nudge the current goof (M)">🧬 Mutate</button>
+          <button id="btnLineup" title="Show 12 random goofs, click one to adopt it (L)">🖼️ Lineup</button>
+        </div>
+        <div class="row">
+          <label for="chaos" title="0 = sensible, 1+ = values escape their slider ranges">Chaos</label>
+          <input id="chaos" type="range" min="0" max="3" step="0.05" value="0">
+          <output id="chaosOut">0</output>
+        </div>
+        <p class="hint">Click a parameter's name to 🔒 lock it from rolls. Type any number into a box — sliders stretch to fit.</p>
+      </section>
+
+      <div id="groups"></div>
+    </aside>
+
+    <main id="view">
+      <canvas id="canvas"></canvas>
+
+      <div id="stats" class="hud"></div>
+
+      <div id="topRight" class="hud">
+        <button id="btnExport" class="primary" title="Download a rigged, animated .glb (E)">⬇️ Export GLB</button>
+        <div class="menu">
+          <button id="btnMore">⋯</button>
+          <div class="menuItems">
+            <button id="btnSavePreset">💾 Save preset (.json)</button>
+            <button id="btnLoadPreset">📂 Load preset</button>
+            <button id="btnLink">🔗 Copy share link</button>
+            <button id="btnShot">📸 Screenshot (.png)</button>
+            <button id="btnFrame">🎯 Re-frame camera</button>
+            <button id="btnSkel">🦴 Toggle skeleton</button>
+            <button id="btnWire">🕸️ Toggle wireframe</button>
+            <button id="btnReset">♻️ Reset to defaults</button>
+          </div>
+        </div>
+        <input id="fileInput" type="file" accept=".json,application/json" hidden>
+      </div>
+
+      <div id="lineupBar" class="hud" hidden>
+        <span>Click a goof to adopt it.</span>
+        <button id="btnLineupMore">🎲 More</button>
+        <button id="btnLineupExit">✖ Back</button>
+      </div>
+
+      <div id="anim" class="hud">
+        <button id="btnPlay" title="Play / pause (Space)">⏸</button>
+        <div id="clips"></div>
+        <label class="speed">Speed <input id="speed" type="range" min="0" max="3" step="0.05" value="1"></label>
+      </div>
+
+      <div id="toast"></div>
+    </main>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
