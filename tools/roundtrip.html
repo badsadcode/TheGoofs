@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><body style="margin:0;background:#2b2440">
+<!-- Dev check: exports goofs, re-imports them with the stock GLTFLoader and plays "Walk". Needs `npm i` (for GLTFLoader). Open via `npm run serve` -> /tools/roundtrip.html -->
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from '../node_modules/three/examples/jsm/loaders/GLTFLoader.js';
+import { exportGLB } from '../src/exporter.js';
+import { randomize } from '../src/archetypes.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1200, 400); document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xffffff, 0x444466, 3));
+const cam = new THREE.PerspectiveCamera(30, 3, 0.1, 100); cam.position.set(0, 1.2, 9); cam.lookAt(0, 0.6, 0);
+const archs = ['humanoid', 'creature', 'robot', 'octopod'];
+const mixers = [];
+for (let i = 0; i < archs.length; i++) {
+  const { blob } = await exportGLB(randomize({ archetype: archs[i], seed: 4242 + i }));
+  const gltf = await new GLTFLoader().parseAsync(await blob.arrayBuffer(), '');
+  gltf.scene.position.x = (i - 1.5) * 2.4;
+  scene.add(gltf.scene);
+  const m = new THREE.AnimationMixer(gltf.scene);
+  const clip = gltf.animations.find((a) => a.name === 'Walk');
+  m.clipAction(clip).play();
+  mixers.push(m);
+  window.info = (window.info || []).concat(`${archs[i]}: ${gltf.animations.length} clips [${gltf.animations.map((a) => a.name).join(',')}]`);
+}
+window.step = (t) => { mixers.forEach((m) => m.setTime(t)); r.render(scene, cam); };
+window.ready = true;
+</script></body></html>
