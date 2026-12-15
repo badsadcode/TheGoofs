@@ -3,6 +3,8 @@
 **Procedural, animated, funny game characters with GLB export.**
 A Bad Ideas Works production: *where bad ideas receive suspiciously serious engineering.*
 
+**▶ [Play it live: badsadcode.github.io/TheGoofs](https://badsadcode.github.io/TheGoofs/)**
+
 Roll a goof, tweak every body part, and export a rigged, animated `.glb` that works in Unity, Godot, Unreal, Blender, three.js, Babylon, or anything else that speaks glTF.
 
 It's a static web page. No build step, no server, no install: open it and go.
