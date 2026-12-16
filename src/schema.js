@@ -16,7 +16,8 @@ export const GROUPS = [
     id: 'general', label: 'General', open: true, params: [
       sel('archetype', 'Archetype', 'humanoid', ARCHETYPES, { noRandom: true, hidden: true }),
       num('seed', 'Seed (re-rolls)', 1234, 0, 99999, 1, { noRandom: true }),
-      sel('style', 'Style', 'smooth', ['smooth', 'lowpoly', 'blocky']),
+      sel('style', 'Style', 'smooth', ['smooth', 'lowpoly', 'blocky', 'melty']),
+      num('goo', 'Goo (melty style)', 0.06, 0, 0.25, 0.005),
       sel('finish', 'Finish', 'plastic', ['matte', 'plastic', 'glossy', 'metallic', 'clay']),
       num('height', 'Overall scale (m)', 1.0, 0.2, 3),
       num('detail', 'Mesh detail', 1, 0.3, 2),

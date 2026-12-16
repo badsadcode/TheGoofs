@@ -24,6 +24,7 @@ for (const arch of ARCHETYPES) {
     const seed = 1000 + i * 7919;
     const chaos = chaosLevels[i % chaosLevels.length];
     const params = randomize({ archetype: arch, seed, chaos });
+    if (i % 2 === 1) params.style = 'melty'; // always cover the SDF path too
     try {
       const t0 = performance.now();
       const built = buildCharacter(params);
@@ -46,7 +47,7 @@ for (const arch of ARCHETYPES) {
       }
       n++;
       const tris = built.mesh.geometry.index ? built.mesh.geometry.index.count / 3 : pos.length / 9;
-      console.log(`${arch.padEnd(9)} seed ${seed} chaos ${chaos}: ${Math.round(tris)} tris, ${built.bones.length} bones, build ${(t1 - t0).toFixed(0)}ms clips ${(t2 - t1).toFixed(0)}ms, glb ${(glb.byteLength / 1024).toFixed(0)}KB${issues}`);
+      console.log(`${arch.padEnd(9)} seed ${seed} chaos ${chaos} ${params.style.padEnd(7)}: ${Math.round(tris)} tris, ${built.bones.length} bones, build ${(t1 - t0).toFixed(0)}ms clips ${(t2 - t1).toFixed(0)}ms, glb ${(glb.byteLength / 1024).toFixed(0)}KB${issues}`);
       if (/VALIDATOR ERRORS/.test(issues)) failures++;
     } catch (e) {
       failures++;

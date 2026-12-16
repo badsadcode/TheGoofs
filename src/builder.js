@@ -8,6 +8,7 @@ import { Rig } from './rig.js';
 import { ShapeKit, v3, orient, placeOnSurface, bend, lumpify, tubeChain, UP } from './shapes.js';
 import { makeRng, hashString, lumpNoise } from './rng.js';
 import { sanitize } from './schema.js';
+import { ellipsoid, roundCone, roundBox, roundCan, lathe } from './sdf.js';
 import { makeMaterials } from './materials.js';
 
 const PI = Math.PI;
@@ -34,7 +35,11 @@ export function buildCharacter(input) {
   buildItems(c);
 
   const materials = makeMaterials(p);
-  const built = rig.build(materials, p.height, { flat: p.style === 'lowpoly' });
+  const built = rig.build(materials, p.height, {
+    flat: p.style === 'lowpoly',
+    // melty style: flesh is a blended distance field, meshed here
+    sdf: { cell: c.sdfCell, goo: p.goo, lump: p.lumpiness, noise: c.noise, maxPoints: p.governor ? 6e5 : 0 },
+  });
   built.group.name = `Goof_${p.archetype}_${p.seed}`;
   rig.meta.scale = p.height;
   rig.meta.energy = p.animEnergy;
@@ -84,6 +89,9 @@ function makeContext(p, K, rig) {
     rng: makeRng(p.seed),
     // Face features are sized relative to a 0.2-unit head, so big heads get big googly eyes.
     faceScale: Math.abs(p.headSize) / 0.2,
+    melty: p.style === 'melty',
+    // SDF grid cell size (base units). Parts thinner than ~a cell can't be resolved by the mesher.
+    sdfCell: 0.024 / Math.max(0.05, Math.abs(p.detail)),
     noise: (x, y, z) => lumpNoise(x, y, z, p.seed),
   };
 
@@ -150,6 +158,10 @@ function buildSkeletonCore(c) {
   // neck geometry
   if (c.p.neckLength > 0 && c.p.neckThickness !== 0) {
     const pts = [neckBase.clone().addScaledVector(nDir, -0.02), neckTop.clone().addScaledVector(nDir, Math.abs(c.head.ry) * 0.3)];
+    if (c.melty && Math.abs(c.p.neckThickness) * 0.9 >= c.sdfCell * 0.6) {
+      rig.addSdf(roundCone(pts[0], pts[1], c.p.neckThickness, c.p.neckThickness * 0.9, (t) => [[m.neck, 1 - t], [m.head, t]]));
+      return;
+    }
     const g = c.K.between(pts[0], pts[1], c.p.neckThickness, c.p.neckThickness * 0.9);
     rig.addAlong(g, 'skin', neckBase, nDir, [{ bone: m.neck, at: 0 }, { bone: m.head, at: c.p.neckLength }]);
   }
@@ -159,6 +171,7 @@ function buildSkeletonCore(c) {
 function buildTorso(c) {
   const { p, K, rig, L, W, D } = c;
   if (!c.hasTorso) return;
+  if (c.melty) { buildTorsoSdf(c); return; }
   let g;
   if (p.torsoShape === 'stack') {
     const n = c.cnt(p.stackCount) || 1;
@@ -209,6 +222,58 @@ function buildTorso(c) {
     placeOnSurface(bp, s.p.clone().addScaledVector(s.n, -D * 0.06), s.n);
     addTorsoPart(c, bp, 'belly');
   }
+}
+
+// Melty torso: overlapping ellipsoids (or rounded boxes) following the same profile.
+function buildTorsoSdf(c) {
+  const { p, rig, L, W, D } = c;
+  const m = rig.meta;
+  const weights = alongWeights(c.frameOrigin, c.axis, [
+    { bone: m.hips, at: 0.1 * L }, { bone: m.spine, at: 0.45 * L }, { bone: m.chest, at: 0.8 * L },
+  ]);
+  const toWorldRadii = (r) => { const w = r.clone().applyQuaternion(c.frameQuat); return v3(Math.abs(w.x), Math.abs(w.y), Math.abs(w.z)); };
+  if (p.torsoShape === 'stack') {
+    const n = c.cnt(p.stackCount) || 1;
+    const sizes = Array.from({ length: n }, (_, i) => 1 - (i / Math.max(1, n)) * 0.45);
+    const total = sizes.reduce((s, x) => s + x, 0);
+    let y = 0;
+    for (const s of sizes) {
+      const h = (s / total) * L, v = (y + h / 2) / L;
+      const w = THREE.MathUtils.lerp(p.hips, p.shoulders, v) * s;
+      rig.addSdf(ellipsoid(c.toWorld(v3(0, y + h / 2, 0)), toWorldRadii(v3(w * W / 2, h * 0.62, w * D / 2)), weights));
+      y += h;
+    }
+  } else if (p.torsoShape === 'box') {
+    // rounded-square cross-section, flat-ish ends, same taper profile
+    const boxProf = (v) => c.profile(v) * Math.pow(Math.min(1, v * 8, (1 - v) * 8), 0.3);
+    rig.addSdf(lathe(c.frameOrigin, c.frameQuat, L, W / 2, D / 2, boxProf, weights, 6));
+  } else {
+    rig.addSdf(lathe(c.frameOrigin, c.frameQuat, L, W / 2, D / 2, c.profile, weights));
+  }
+  if (p.bellyPatch > 0 && p.torsoShape !== 'box') {
+    const s = c.tSurf(0.42, 0), r = c.profile(0.42);
+    const bp = c.K.sphere(W * 0.45 * r * p.bellyPatch, L * 0.32 * p.bellyPatch, D * 0.1);
+    placeOnSurface(bp, s.p.clone().addScaledVector(s.n, -D * 0.03), s.n);
+    addTorsoPart(c, bp, 'belly');
+  }
+}
+
+// Bone weights blended along an axis (SDF counterpart of rig.addAlong).
+function alongWeights(origin, axis, stops) {
+  const sorted = [...stops].sort((a, b) => a.at - b.at);
+  return (x, y, z) => {
+    const s = (x - origin.x) * axis.x + (y - origin.y) * axis.y + (z - origin.z) * axis.z;
+    if (s <= sorted[0].at) return [[sorted[0].bone, 1]];
+    for (let j = 0; j < sorted.length - 1; j++) {
+      const a = sorted[j], b = sorted[j + 1];
+      if (s <= b.at) {
+        let t = (s - a.at) / Math.max(1e-6, b.at - a.at);
+        t = t * t * (3 - 2 * t);
+        return [[a.bone, 1 - t], [b.bone, t]];
+      }
+    }
+    return [[sorted[sorted.length - 1].bone, 1]];
+  };
 }
 
 function addTorsoPart(c, g, mat) {
@@ -277,6 +342,14 @@ function buildHead(c) {
     return g;
   };
 
+  if (c.melty) {
+    const hb = [[rig.meta.head, 1]];
+    if (head.shape === 'box') rig.addSdf(roundBox(hc, v3(rx, ry, rz), Math.min(rx, ry, rz) * 0.25, hb));
+    else if (head.shape === 'can') rig.addSdf(roundCan(hc, rx, ry, rz, Math.min(rx, ry, rz) * 0.2, hb));
+    else if (head.shape === 'sphere') rig.addSdf(ellipsoid(hc, v3(rx, ry, rz), hb));
+    else rig.addSdf(lathe(v3(hc.x, hc.y - ry, hc.z), new THREE.Quaternion(), 2 * ry, rx, rz, (v) => prof(v * 2 - 1), hb));
+    return;
+  }
   let g;
   if (head.shape === 'box') g = K.box(2 * head.rx, 2 * head.ry, 2 * head.rz);
   else if (head.shape === 'can') {
@@ -705,6 +778,16 @@ function addChainGeo(c, pts, bones, r0, r1, mat, style = c.p.limbStyle, capEnd =
   const radii = pts.map((_, i) => THREE.MathUtils.lerp(r0, r1, i / Math.max(1, n - 1)));
   if (c.p.style === 'blocky' && style === 'hose') style = 'segmented';
   if (style === 'stick') radii.forEach((r, i) => (radii[i] = r * 0.4));
+  // Too thin for the SDF grid? Use a regular tube instead, or it would vanish.
+  if (c.melty && mat === 'skin' && Math.min(...radii.map(Math.abs)) >= c.sdfCell * 0.6) {
+    // same bone blending as the hose tubes: soft near the joints
+    for (let k = 0; k < n - 1; k++) {
+      rig.addSdf(roundCone(pts[k], pts[k + 1], radii[k], radii[k + 1], (t) => (t < 0.5
+        ? (k > 0 ? [[bones[k - 1], 0.5 - t], [bones[k], 0.5 + t]] : [[bones[k], 1]])
+        : [[bones[k], 1.5 - t], [bones[k + 1], t - 0.5]])));
+    }
+    return;
+  }
   if (style === 'hose') {
     const idx = bones.map((b) => rig.idx(b));
     const g = tubeChain(pts, radii, idx, Math.max(3, K.ring), c.p.style === 'lowpoly' ? 2 : 5);
@@ -760,13 +843,19 @@ function buildHand(c, wrist, dir, side, bone) {
   const center = wrist.clone().addScaledVector(dir, hs * 0.8);
   switch (p.handStyle) {
     case 'mitten': {
-      rig.add(K.sphere(hs, hs * 1.15, hs * 0.75).translate(center.x, center.y, center.z), bone, 'skin');
       const t = center.clone().add(v3(-side * hs * 0.2, hs * 0.2, hs * 0.7));
+      if (c.melty) {
+        rig.addSdf(ellipsoid(center, v3(hs, hs * 1.15, hs * 0.75), [[bone, 1]]));
+        rig.addSdf(ellipsoid(t, v3(hs * 0.35, hs * 0.35, hs * 0.35), [[bone, 1]]));
+        break;
+      }
+      rig.add(K.sphere(hs, hs * 1.15, hs * 0.75).translate(center.x, center.y, center.z), bone, 'skin');
       rig.add(K.sphere(hs * 0.35).translate(t.x, t.y, t.z), bone, 'skin');
       break;
     }
     case 'claw': {
-      rig.add(K.sphere(hs * 0.7).translate(center.x, center.y, center.z), bone, 'skin');
+      if (c.melty) rig.addSdf(ellipsoid(center, v3(hs * 0.7, hs * 0.7, hs * 0.7), [[bone, 1]]));
+      else rig.add(K.sphere(hs * 0.7).translate(center.x, center.y, center.z), bone, 'skin');
       for (let k = -1; k <= 1; k++) {
         const d = dir.clone().add(v3(k * 0.35, 0, 0.35)).normalize();
         const g = K.cone(hs * 0.22, hs * 1.1); orient(g, UP, d);
@@ -905,7 +994,8 @@ function buildFoot(c, ankle, side, bone, i) {
       rig.add(K.sphere(fs * 0.7, fs * 0.5, fs * 1.3).translate(ankle.x, a * 0.5, ankle.z + fs * 0.5), bone, 'accent');
       break;
     case 'paw':
-      rig.add(K.sphere(fs * 0.8, fs * 0.5, fs).translate(ankle.x, a * 0.5, ankle.z + fs * 0.3), bone, 'skin');
+      if (c.melty) rig.addSdf(ellipsoid(v3(ankle.x, a * 0.5, ankle.z + fs * 0.3), v3(fs * 0.8, fs * 0.5, fs), [[bone, 1]]));
+      else rig.add(K.sphere(fs * 0.8, fs * 0.5, fs).translate(ankle.x, a * 0.5, ankle.z + fs * 0.3), bone, 'skin');
       for (let k = -1; k <= 1; k++) rig.add(K.sphere(fs * 0.22).translate(ankle.x + k * fs * 0.4, a * 0.25, ankle.z + fs * 1.1), bone, 'belly');
       break;
     case 'peg':

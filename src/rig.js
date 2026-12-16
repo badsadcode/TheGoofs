@@ -5,12 +5,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { withIndex } from './shapes.js';
+import { polygonize } from './sdf.js';
 
 export class Rig {
   constructor() {
     this.bones = [];              // { name, parent, world: Vector3 }
     this.index = new Map();       // name -> index
     this.parts = [];              // { geo, mat }
+    this.sdf = [];                // SDF primitives (melty style), meshed at build time
     this.meta = {
       root: null, hips: null, spine: null, chest: null, neck: null, head: null,
       legs: [], arms: [], chains: [], wings: [], wheels: [], eyes: [], mouth: null,
@@ -84,7 +86,14 @@ export class Rig {
   }
 
   // Bake everything. `materials` is { key: Material }. Returns { group, mesh, skeleton }.
-  build(materials, scale = 1, { flat = false } = {}) {
+  // Melty style: register a distance-field primitive (see sdf.js).
+  addSdf(prim) { if (prim) this.sdf.push(prim); }
+
+  build(materials, scale = 1, { flat = false, sdf = null } = {}) {
+    if (this.sdf.length) {
+      const geo = polygonize(this.sdf, { ...sdf, boneIndex: (name) => this.idx(name) });
+      if (geo) { this.sdfInfo = geo.userData.sdf; this.addSkinned(geo, 'skin'); }
+    }
     const k = Number.isFinite(scale) ? scale : 1;
     const bones = this.bones.map((b) => { const o = new THREE.Bone(); o.name = b.name; return o; });
     const group = new THREE.Group();

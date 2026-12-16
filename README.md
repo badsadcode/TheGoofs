@@ -43,6 +43,11 @@ Then open http://localhost:8080.
 
 Pick **🎰 any** to roll a random archetype.
 
+### Styles
+`smooth`, `lowpoly` and `blocky` build characters from separate primitive parts. **`melty`** is different: the flesh (torso, head, neck, limbs, tails, tentacles, hands, paws) is a **signed distance field**. Each part is a distance function, and they're blended with a smooth-min kernel, so arms *melt* into bodies like soft clay. The **Goo** slider sets the blend radius: 0 is crisp, about 0.06 is softly fused, 0.3 is marshmallow. Eyes, mouths, hats and items stay crisp meshes on top. The field is meshed with surface nets, and every vertex is skinned by blending the bones of the parts that shape it, so animations and GLB export work the same as in the other styles.
+
+Melty goofs are heavier: typically 7–17k triangles and 40–150 ms to build (lower **Mesh detail** for fewer triangles). Limbs thinner than the grid fall back to normal tubes. Very high goo can swallow facial features.
+
 Every archetype is just a starting recipe. All parameters work on all bodies, so a bird with tentacles and a jetpack is two clicks away.
 
 ### Controls
@@ -85,6 +90,7 @@ src/schema.js              every parameter: type, default, SOFT slider range
 src/archetypes.js          random "recipes" per archetype + chaos + mutate
 src/builder.js             params -> bones + skinned parts  (the big one)
 src/shapes.js              primitive helpers, rubber-hose tube skinned across bones
+src/sdf.js                 melty style: SDF primitives, smooth-min blend, surface nets, skinning
 src/rig.js                 bone registry, merges parts into ONE SkinnedMesh, cleans skin data
 src/materials.js           named PBR materials + palettes
 src/animations.js          procedural clips by bone *role*, baked to keyframes

@@ -47,6 +47,7 @@ const R = {
   },
   creature(r) {
     return {
+      style: r.weighted({ melty: 3, smooth: 3, lowpoly: 1 }),
       bodyPlan: 'horizontal', torsoShape: r.weighted({ round: 6, barrel: 1, stack: 1 }),
       torsoLength: r.range(0.45, 0.9), torsoWidth: r.range(0.25, 0.45), torsoDepth: r.range(0.25, 0.42),
       shoulders: r.range(0.8, 1.3), hips: r.range(0.8, 1.3), belly: r.range(0, 0.4),
@@ -90,6 +91,7 @@ const R = {
   },
   blob(r) {
     return {
+      style: r.weighted({ melty: 3, smooth: 3, lowpoly: 1 }),
       bodyPlan: 'upright', torsoShape: 'none', headShape: r.weighted({ sphere: 3, egg: 3, pear: 3, cone: 1, can: 0.5 }),
       headSize: r.range(0.3, 0.5), headWidth: r.range(0.9, 1.3), headHeight: r.range(0.8, 1.3), headDepth: r.range(0.8, 1.2),
       lumpiness: r.chance(0.6) ? r.range(0.005, 0.03) : 0,
@@ -105,6 +107,7 @@ const R = {
   },
   octopod(r) {
     return {
+      style: r.weighted({ melty: 3, smooth: 3, lowpoly: 1 }),
       bodyPlan: 'upright', torsoShape: 'none', headShape: r.weighted({ egg: 4, sphere: 2, pear: 1, cone: 1 }),
       headSize: r.range(0.22, 0.38), headHeight: r.range(1.0, 1.5), eyeStyle: r.weighted({ googly: 3, dot: 2, sleepy: 2 }),
       eyeCount: r.weighted({ 2: 5, 1: 1, 3: 1 }) * 1, eyeHeight: r.range(-0.2, 0.1), mouthHeight: r.range(-0.6, -0.35),
@@ -130,7 +133,7 @@ const R = {
 };
 
 const ATTACH_ODDS = {
-  style: { smooth: 7, lowpoly: 2, blocky: 1 },
+  style: { smooth: 6, lowpoly: 2, blocky: 1, melty: 2 },
   finish: { plastic: 4, matte: 2, glossy: 2, clay: 1 },
   hat: { none: 10, tophat: 1.5, party: 1.5, beanie: 1.5, propeller: 1.5, crown: 1, viking: 1, chef: 0.7, halo: 0.6 },
   eyewear: { none: 12, glasses: 2, sunglasses: 2, monocle: 1 },
